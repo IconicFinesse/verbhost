@@ -3,6 +3,7 @@ using System.Text;
 using ModelContextProtocol.Protocol;
 using Verbhost.Daemon.Audit;
 using Verbhost.Daemon.Auth;
+using Verbhost.Daemon.Client;
 using Verbhost.Daemon.Config;
 using Verbhost.Daemon.Tools;
 
@@ -12,7 +13,14 @@ if (args.Length >= 2 && args[0] == "--hash-token")
 {
     var hash = SHA256.HashData(Encoding.UTF8.GetBytes(args[1]));
     Console.WriteLine(Convert.ToHexString(hash).ToLowerInvariant());
-    return;
+    return 0;
+}
+
+// Built-in conformance check: connect as a client and exercise the verbs.
+// Usage: verbhost --client-test <endpoint> <tokenFile> [limitedTokenFile]
+if (args.Length >= 2 && args[0] == "--client-test")
+{
+    return await ClientTest.RunAsync(args[1..]);
 }
 
 var builder = WebApplication.CreateBuilder(args);
@@ -49,3 +57,4 @@ app.MapGet("/healthz", () => Results.Ok(new { status = "ok", server = "Verbhost"
 app.MapMcp("/mcp");
 
 app.Run();
+return 0;
