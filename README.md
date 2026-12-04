@@ -39,6 +39,14 @@ Configuration: agent identities live in `verbhost.json` beside the binary
 verbhost --hash-token <token>
 ```
 
+Verify a running deployment the way an agent would see it — the built-in
+client test connects with the official SDK and exercises the happy paths
+plus the refusals (no token, bad token, missing scope):
+
+```sh
+verbhost --client-test http://127.0.0.1:8730/mcp <tokenFile> [limitedTokenFile]
+```
+
 Deployment is a self-contained single-file publish — the host needs no
 .NET runtime:
 
