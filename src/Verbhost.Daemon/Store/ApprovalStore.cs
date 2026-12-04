@@ -10,8 +10,10 @@ public sealed record ApprovalRecord(
     string Agent,
     string Verb,
     string ArgsSummary,
-    string Status, // pending | approved | denied | executed
-    DateTimeOffset? DecidedUtc);
+    string Status, // pending | approved | denied | executed | failed
+    DateTimeOffset? DecidedUtc,
+    string Argument = "", // the machine target (container, stack, path)
+    string? Outcome = null); // execution result JSON, or the failure text
 
 /// <summary>Approval requests from gated verbs (Phase 3 creates them; the
 /// queue, the store, and the deciding UI are Phase 2). Approvals never
@@ -72,17 +74,23 @@ public sealed class ApprovalStore
         get { lock (_gate) return _records.Count(r => r.Status == "pending"); }
     }
 
-    public ApprovalRecord Enqueue(string agent, string verb, string argsSummary)
+    public ApprovalRecord Enqueue(string agent, string verb, string argument, string argsSummary)
     {
         var record = new ApprovalRecord(
             Guid.NewGuid().ToString("N"), DateTimeOffset.UtcNow,
-            agent, verb, argsSummary, "pending", null);
+            agent, verb, argsSummary, "pending", null, argument);
         lock (_gate)
         {
             _records.Add(record);
             SaveLocked();
         }
         return record;
+    }
+
+    public ApprovalRecord? Get(string id)
+    {
+        lock (_gate)
+            return _records.FirstOrDefault(r => r.Id == id);
     }
 
     public void Decide(string id, bool approve)
@@ -101,14 +109,26 @@ public sealed class ApprovalStore
         }
     }
 
-    public void MarkExecuted(string id)
+    public void MarkExecuted(string id, string outcome)
     {
         lock (_gate)
         {
             var idx = _records.FindIndex(r => r.Id == id);
             if (idx < 0)
                 return;
-            _records[idx] = _records[idx] with { Status = "executed" };
+            _records[idx] = _records[idx] with { Status = "executed", Outcome = outcome };
+            SaveLocked();
+        }
+    }
+
+    public void MarkFailed(string id, string error)
+    {
+        lock (_gate)
+        {
+            var idx = _records.FindIndex(r => r.Id == id);
+            if (idx < 0)
+                return;
+            _records[idx] = _records[idx] with { Status = "failed", Outcome = error };
             SaveLocked();
         }
     }

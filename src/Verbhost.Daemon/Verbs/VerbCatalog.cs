@@ -33,11 +33,13 @@ public static class VerbCatalog
             "Write a file inside the identity's allowed roots.", false),
 
         new("media.restart", "media.restart", "gated",
-            "Restart a media-critical service (Jellyfin and kin) — approval required.", true),
+            "Restart a media-critical service (Jellyfin and kin) — approval required.", false),
         new("stacks.recreate", "stacks.recreate", "gated",
-            "Recreate a stack's containers — approval required.", true),
+            "Recreate a stack's containers — approval required.", false),
         new("files.delete", "files.delete", "gated",
-            "Delete a file inside the identity's allowed roots — approval required.", true),
+            "Delete a file inside the identity's allowed roots — approval required.", false),
+        new("approvals.status", "approvals.status", "gated",
+            "Poll one of your approval requests; the first poll after approval executes it.", false),
     ];
 
     public static IReadOnlyList<VerbInfo> Live => All.Where(v => !v.Planned).ToList();

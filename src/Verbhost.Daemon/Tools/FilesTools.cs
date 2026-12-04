@@ -42,7 +42,7 @@ public sealed class FilesTools(IHttpContextAccessor http, AuditLog audit)
                     $"Content is {bytes} bytes; the limit is {MaxContentBytes}.");
             }
 
-            var resolved = ResolveInsideRoots(path);
+            var resolved = ResolveInsideRoots(Agent.AllowedRoots, Agent.Id, path);
 
             if (Directory.Exists(resolved))
                 throw new McpException($"'{path}' is a directory.");
@@ -84,17 +84,18 @@ public sealed class FilesTools(IHttpContextAccessor http, AuditLog audit)
 
     /// <summary>Canonicalize the requested path (resolving every symlink
     /// in its existing chain) and prove it sits inside one of the caller's
-    /// allowed roots. Any doubt is a refusal.</summary>
-    private string ResolveInsideRoots(string path)
+    /// allowed roots. Any doubt is a refusal. Static so the gated
+    /// executor re-validates with the same fence at execution time.</summary>
+    internal static string ResolveInsideRoots(
+        IReadOnlyList<string> roots, string agentId, string path)
     {
         if (string.IsNullOrWhiteSpace(path) || !Path.IsPathFullyQualified(path))
             throw new McpException("The path must be absolute.");
 
-        var roots = Agent.AllowedRoots;
         if (roots.Count == 0)
         {
             throw new McpException(
-                $"Identity '{Agent.Id}' has no allowed roots; file verbs are closed to it.");
+                $"Identity '{agentId}' has no allowed roots; file verbs are closed to it.");
         }
 
         // Never write through a symlink at the target itself.

@@ -80,8 +80,9 @@ public static class ClientTest
             var names = tools.Select(t => t.Name).OrderBy(n => n).ToArray();
             var expected = new[]
             {
-                "docker_list", "docker_pull", "docker_restart", "files_write",
-                "host_disks", "host_status", "stacks_down", "stacks_up",
+                "approvals_status", "docker_list", "docker_pull", "docker_restart",
+                "files_delete", "files_write", "host_disks", "host_status",
+                "media_restart", "stacks_down", "stacks_recreate", "stacks_up",
                 "systemd_restart", "verbhost_info",
             };
             return (names.SequenceEqual(expected), string.Join(", ", names));
@@ -290,6 +291,71 @@ public static class ClientTest
             return (result.IsError == true && text.Contains("allow-list"), text);
         });
 
+        // The gated flow: validation is instant, the action waits for
+        // Brauk. The files_delete check files a REAL approval in his
+        // queue (deleting a throwaway test file) — it stays pending
+        // until he decides, which is the flow working as designed.
+        await Check("media_restart dry-run validates Jellyfin", async () =>
+        {
+            var text = await CallText(client, "media_restart",
+                new Dictionary<string, object?>
+                { ["container"] = "jellyfin", ["dryRun"] = true });
+            using var doc = JsonDocument.Parse(text);
+            return (doc.RootElement.GetProperty("gated").GetBoolean(),
+                $"state={doc.RootElement.GetProperty("state").GetString()}");
+        });
+
+        await Check("media_restart refuses a non-media container", async () =>
+        {
+            var result = await client.CallToolAsync("media_restart",
+                new Dictionary<string, object?>
+                { ["container"] = "verbhost-test", ["dryRun"] = true });
+            var text = FirstText(result);
+            return (result.IsError == true && text.Contains("not a media container"), text);
+        });
+
+        await Check("stacks_recreate dry-run validates the fixture stack", async () =>
+        {
+            var text = await CallText(client, "stacks_recreate",
+                new Dictionary<string, object?>
+                { ["stack"] = "verbhost-test-stack", ["dryRun"] = true });
+            using var doc = JsonDocument.Parse(text);
+            return (doc.RootElement.GetProperty("gated").GetBoolean(), "parsed ok");
+        });
+
+        string? approvalId = null;
+        await Check("files_delete files a pending approval", async () =>
+        {
+            const string target = "/home/verbhost/data/test-area/delete-me.txt";
+            await CallText(client, "files_write",
+                new Dictionary<string, object?>
+                { ["path"] = target, ["content"] = "delete me\n" });
+            var text = await CallText(client, "files_delete",
+                new Dictionary<string, object?> { ["path"] = target });
+            using var doc = JsonDocument.Parse(text);
+            approvalId = doc.RootElement.GetProperty("approvalId").GetString();
+            return (doc.RootElement.GetProperty("status").GetString() == "pending" &&
+                    approvalId is { Length: > 0 },
+                $"approvalId={approvalId}");
+        });
+
+        await Check("approvals_status reports the request pending", async () =>
+        {
+            var text = await CallText(client, "approvals_status",
+                new Dictionary<string, object?> { ["approvalId"] = approvalId });
+            using var doc = JsonDocument.Parse(text);
+            return (doc.RootElement.GetProperty("status").GetString() == "pending",
+                $"verb={doc.RootElement.GetProperty("verb").GetString()}");
+        });
+
+        await Check("approvals_status refuses an unknown id", async () =>
+        {
+            var result = await client.CallToolAsync("approvals_status",
+                new Dictionary<string, object?> { ["approvalId"] = "doesnotexist" });
+            var text = FirstText(result);
+            return (result.IsError == true && text.Contains("No approval"), text);
+        });
+
         if (limitedToken is not null)
         {
             McpClient? limited = null;
@@ -337,6 +403,26 @@ public static class ClientTest
                             ["content"] = "x",
                             ["dryRun"] = true,
                         });
+                    var text = FirstText(result);
+                    return (result.IsError == true && text.Contains("lacks scope"), text);
+                });
+
+                await Check("limited identity: media_restart denied by scope", async () =>
+                {
+                    var result = await limited.CallToolAsync(
+                        "media_restart",
+                        new Dictionary<string, object?>
+                        { ["container"] = "jellyfin", ["dryRun"] = true });
+                    var text = FirstText(result);
+                    return (result.IsError == true && text.Contains("lacks scope"), text);
+                });
+
+                await Check("limited identity: approvals_status denied by scope", async () =>
+                {
+                    var result = await limited.CallToolAsync(
+                        "approvals_status",
+                        new Dictionary<string, object?>
+                        { ["approvalId"] = "whatever" });
                     var text = FirstText(result);
                     return (result.IsError == true && text.Contains("lacks scope"), text);
                 });

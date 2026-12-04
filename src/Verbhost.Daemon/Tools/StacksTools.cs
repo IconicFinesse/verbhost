@@ -94,12 +94,16 @@ public sealed partial class StacksTools(
         },
         result => $"stack={JsonField(result, "stack")}");
 
-    private (string Dir, string File) ResolveStack(string stack)
+    private (string Dir, string File) ResolveStack(string stack) =>
+        ResolveStack(options.Value.StacksRoot, stack);
+
+    /// <summary>Static form so the gated executor resolves stacks with
+    /// the same rules at execution time.</summary>
+    internal static (string Dir, string File) ResolveStack(string root, string stack)
     {
         if (string.IsNullOrWhiteSpace(stack) || !StackNamePattern().IsMatch(stack))
             throw new McpException($"'{stack}' is not a valid stack name.");
 
-        var root = options.Value.StacksRoot;
         var dir = Path.Combine(root, stack);
         if (!Directory.Exists(dir))
             throw new McpException($"No stack named '{stack}' under {root}.");

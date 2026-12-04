@@ -53,6 +53,14 @@ public sealed class VerbhostOptions
     public List<AgentOptions> Agents { get; set; } = [];
     public AdminOptions Admin { get; set; } = new();
     public SystemdOptions Systemd { get; set; } = new();
+    public MediaOptions Media { get; set; } = new();
+}
+
+/// <summary>The media-critical containers: the only ones the gated
+/// media.restart verb may touch, and only with Brauk's approval.</summary>
+public sealed class MediaOptions
+{
+    public string[] Containers { get; set; } = ["jellyfin"];
 }
 
 /// <summary>The systemd allow-list: the ONLY units systemd.restart may
