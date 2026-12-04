@@ -1,0 +1,66 @@
+@page
+@model Verbhost.Daemon.Pages.Agents.EditModel
+@{
+    ViewData["Title"] = $"Edit {Model.Id}";
+}
+<h1>Edit identity — @Model.Id</h1>
+
+@if (!Model.Found)
+{
+    <div class="card"><p class="muted">No identity with that id. <a href="/Agents">Back to agents</a></p></div>
+}
+else
+{
+    @if (Model.NewToken is not null)
+    {
+        <div class="token-reveal">
+            <strong>Token rotated for '@Model.Id'. The old token is dead. New token — shown once:</strong>
+            <code>@Model.NewToken</code>
+        </div>
+    }
+    @if (Model.Error is not null)
+    {
+        <div class="error">@Model.Error</div>
+    }
+    <div class="card">
+        <form method="post" asp-page-handler="Save">
+            <input type="hidden" name="Id" value="@Model.Id" />
+            <label>Scopes</label>
+            @foreach (var scope in Model.AllScopes)
+            {
+                <label class="check">
+                    <input type="checkbox" name="SelectedScopes" value="@scope"
+                           checked="@(Model.SelectedScopes.Contains(scope, StringComparer.OrdinalIgnoreCase) ? "checked" : null)" />
+                    <span class="mono">@scope</span>
+                </label>
+            }
+            <label for="extra">Additional scopes (comma-separated, e.g. a wildcard or future verbs)</label>
+            <input id="extra" type="text" name="ExtraScopes" value="@Model.ExtraScopes" />
+            <label for="roots">Allowed roots (one per line — for file verbs)</label>
+            <textarea id="roots" name="AllowedRootsText">@Model.AllowedRootsText</textarea>
+            <label class="check">
+                <input type="checkbox" name="Disabled" value="true" checked="@(Model.Disabled ? "checked" : null)" />
+                Disabled (kill switch — refused at the door)
+            </label>
+            <p style="margin-top:16px"><button class="btn" type="submit">Save changes</button></p>
+        </form>
+    </div>
+
+    <div class="card">
+        <h2 style="margin-top:0">Token</h2>
+        <p class="muted">Rotation kills the current token immediately and mints a new one, shown once.</p>
+        <form method="post" asp-page-handler="Rotate" class="inline">
+            <input type="hidden" name="Id" value="@Model.Id" />
+            <button class="btn btn-ghost" type="submit">Rotate token</button>
+        </form>
+    </div>
+
+    <div class="card">
+        <h2 style="margin-top:0">Delete</h2>
+        <p class="muted">Removes the identity entirely. Its token stops working at once.</p>
+        <form method="post" asp-page-handler="Delete" class="inline">
+            <input type="hidden" name="Id" value="@Model.Id" />
+            <button class="btn btn-danger" type="submit">Delete identity</button>
+        </form>
+    </div>
+}

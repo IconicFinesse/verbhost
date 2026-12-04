@@ -1,0 +1,38 @@
+@inject Verbhost.Daemon.Store.ConfigStore Store
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>@ViewData["Title"] - Verbhost</title>
+<link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+</head>
+<body>
+@if (User.Identity?.IsAuthenticated == true)
+{
+    <header class="topbar">
+        <a class="brand" href="/">🔌 Verbhost</a>
+        <nav>
+            <a href="/">Dashboard</a>
+            <a href="/Agents">Agents</a>
+            <a href="/Matrix">Privilege Matrix</a>
+            <a href="/Approvals">Approvals</a>
+            <a href="/Audit">Audit Log</a>
+            <a href="/Verbs">Verbs</a>
+        </nav>
+        <form method="post" action="/Logout" class="logout">
+            @Html.AntiForgeryToken()
+            <button type="submit" class="btn btn-ghost">Sign out</button>
+        </form>
+    </header>
+    @if (Store.Current.Admin.Paused)
+    {
+        <div class="paused-banner">⏸ Verbhost is <strong>paused</strong> — every agent call is being refused. Resume it from the Dashboard.</div>
+    }
+}
+<main>
+@RenderBody()
+</main>
+<footer class="foot">Verbhost — governed host access for agents. Verbs, never a shell.</footer>
+</body>
+</html>

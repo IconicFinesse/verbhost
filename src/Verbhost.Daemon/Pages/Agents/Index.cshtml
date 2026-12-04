@@ -1,0 +1,47 @@
+@page
+@model Verbhost.Daemon.Pages.Agents.IndexModel
+@{
+    ViewData["Title"] = "Agents";
+}
+<h1>Agents</h1>
+<p class="sub">One identity per harness. An identity's token is shown exactly
+once — when it is minted or rotated; only its hash lives here.</p>
+
+<p><a class="btn" href="/Agents/Create">＋ New identity</a></p>
+
+<div class="card">
+    @if (Model.Agents.Count == 0)
+    {
+        <p class="muted">No identities yet. Create the first one to let a harness in.</p>
+    }
+    else
+    {
+        <table>
+            <tr><th>Identity</th><th>Status</th><th>Scopes</th><th>Allowed roots</th><th></th></tr>
+            @foreach (var a in Model.Agents)
+            {
+                <tr>
+                    <td><strong>@a.Id</strong></td>
+                    <td>
+                        @if (a.Disabled)
+                        {
+                            <span class="badge badge-bad">disabled</span>
+                        }
+                        else
+                        {
+                            <span class="badge badge-ok">enabled</span>
+                        }
+                    </td>
+                    <td>
+                        @foreach (var s in a.Scopes)
+                        {
+                            <span class="badge">@s</span>
+                        }
+                    </td>
+                    <td class="muted">@(a.AllowedRoots.Length == 0 ? "—" : string.Join(", ", a.AllowedRoots))</td>
+                    <td><a href="/Agents/Edit?id=@a.Id">Edit</a></td>
+                </tr>
+            }
+        </table>
+    }
+</div>

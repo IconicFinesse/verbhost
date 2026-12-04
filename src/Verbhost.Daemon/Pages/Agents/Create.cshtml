@@ -1,0 +1,39 @@
+@page
+@model Verbhost.Daemon.Pages.Agents.CreateModel
+@{
+    ViewData["Title"] = "New identity";
+}
+<h1>New identity</h1>
+<p class="sub">One per harness. The token is minted here and shown once.</p>
+
+@if (Model.NewToken is not null)
+{
+    <div class="token-reveal">
+        <strong>Identity '@Model.CreatedId' created. Its token — shown once, store it in the harness now:</strong>
+        <code>@Model.NewToken</code>
+    </div>
+    <p><a class="btn" href="/Agents">Back to agents</a></p>
+}
+else
+{
+    @if (Model.Error is not null)
+    {
+        <div class="error">@Model.Error</div>
+    }
+    <div class="card">
+        <form method="post">
+            <label for="aid">Identity id</label>
+            <input id="aid" type="text" name="AgentId" value="@Model.AgentId" placeholder="e.g. agent-zero" required />
+            <label>Scopes</label>
+            @foreach (var scope in Model.AllScopes)
+            {
+                <label class="check">
+                    <input type="checkbox" name="SelectedScopes" value="@scope" />
+                    <span class="mono">@scope</span>
+                </label>
+            }
+            <p class="muted">Start read-only; grants can grow later in the matrix.</p>
+            <p style="margin-top:16px"><button class="btn" type="submit">Create identity</button></p>
+        </form>
+    </div>
+}

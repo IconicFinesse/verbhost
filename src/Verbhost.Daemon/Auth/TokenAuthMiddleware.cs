@@ -1,17 +1,18 @@
 using System.Security.Cryptography;
 using System.Text;
-using Microsoft.Extensions.Options;
 using Verbhost.Daemon.Config;
+using Verbhost.Daemon.Store;
 
 namespace Verbhost.Daemon.Auth;
 
 /// <summary>Bearer-token auth for the MCP endpoint. Agents present
 /// "Authorization: Bearer &lt;token&gt;"; the server stores only SHA-256
-/// hashes and compares them in constant time. Everything under /mcp
-/// requires a known identity — there is no anonymous mode.</summary>
-public sealed class TokenAuthMiddleware(
-    RequestDelegate next,
-    IOptions<VerbhostOptions> options)
+/// hashes and compares them in constant time. Identities come from the
+/// live ConfigStore, so webUI changes (grants, disables, rotation) apply
+/// on the next request. Everything under /mcp requires a known, enabled
+/// identity — there is no anonymous mode — and the global pause switch
+/// refuses everyone while it is on.</summary>
+public sealed class TokenAuthMiddleware(RequestDelegate next, ConfigStore store)
 {
     public const string ContextKey = "verbhost.agent";
 
@@ -23,6 +24,15 @@ public sealed class TokenAuthMiddleware(
         if (!context.Request.Path.StartsWithSegments("/mcp"))
         {
             await next(context);
+            return;
+        }
+
+        if (store.Current.Admin.Paused)
+        {
+            context.Response.StatusCode = StatusCodes.Status503ServiceUnavailable;
+            context.Response.ContentType = "application/json";
+            await context.Response.WriteAsync(
+                """{"error":"paused","detail":"Verbhost is paused by the admin. All agent calls are refused until it is resumed."}""");
             return;
         }
 
@@ -52,8 +62,11 @@ public sealed class TokenAuthMiddleware(
 
         var presentedHash = SHA256.HashData(Encoding.UTF8.GetBytes(presented));
 
-        foreach (var agent in options.Value.Agents)
+        foreach (var agent in store.Current.Agents)
         {
+            if (agent.Disabled)
+                continue;
+
             byte[] knownHash;
             try
             {

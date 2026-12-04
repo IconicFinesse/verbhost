@@ -1,0 +1,36 @@
+@page
+@model Verbhost.Daemon.Pages.SetupModel
+@{
+    ViewData["Title"] = "Set up Verbhost";
+    Layout = null;
+}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Set up Verbhost</title>
+<link rel="stylesheet" href="~/css/site.css" />
+</head>
+<body>
+<main style="max-width:520px">
+    <h1>🔌 Welcome to Verbhost</h1>
+    <p class="sub">This is a one-time setup: choose the admin password for this
+    control panel. It gates the webUI only — agents use their own tokens.
+    Only a hash of the password is stored.</p>
+    @if (Model.Error is not null)
+    {
+        <div class="error">@Model.Error</div>
+    }
+    <div class="card">
+        <form method="post">
+            <label for="pw">Admin password</label>
+            <input id="pw" type="password" name="Password" autocomplete="new-password" required />
+            <label for="cf">Confirm it</label>
+            <input id="cf" type="password" name="Confirm" autocomplete="new-password" required />
+            <p style="margin-top:18px"><button class="btn" type="submit">Create admin password</button></p>
+        </form>
+    </div>
+</main>
+</body>
+</html>

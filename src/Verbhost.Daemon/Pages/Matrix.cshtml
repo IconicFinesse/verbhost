@@ -1,0 +1,48 @@
+@page
+@model Verbhost.Daemon.Pages.MatrixModel
+@{
+    ViewData["Title"] = "Privilege Matrix";
+}
+<h1>Privilege Matrix</h1>
+<p class="sub">Who may call what. Changes apply on the very next request — no restart.
+Scopes not shown here (wildcards, future verbs) are left untouched.</p>
+
+@if (Model.Saved)
+{
+    <div class="token-reveal"><strong>Matrix saved.</strong></div>
+}
+
+<div class="card">
+    @if (Model.Agents.Count == 0)
+    {
+        <p class="muted">No identities yet — <a href="/Agents/Create">create one</a> first.</p>
+    }
+    else
+    {
+        <form method="post">
+            <table>
+                <tr>
+                    <th>Identity</th>
+                    @foreach (var scope in Model.Scopes)
+                    {
+                        <th class="mono" style="text-transform:none">@scope</th>
+                    }
+                </tr>
+                @foreach (var a in Model.Agents)
+                {
+                    <tr>
+                        <td><strong>@a.Id</strong>@(a.Disabled ? " (disabled)" : "")</td>
+                        @foreach (var scope in Model.Scopes)
+                        {
+                            <td>
+                                <input type="checkbox" name="grant_@(a.Id)_@(scope)"
+                                       checked="@(a.Scopes.Contains(scope, StringComparer.OrdinalIgnoreCase) || a.Scopes.Contains("*") ? "checked" : null)" />
+                            </td>
+                        }
+                    </tr>
+                }
+            </table>
+            <p style="margin-top:16px"><button class="btn" type="submit">Save matrix</button></p>
+        </form>
+    }
+</div>

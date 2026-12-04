@@ -1,0 +1,33 @@
+@page
+@model Verbhost.Daemon.Pages.VerbsModel
+@{
+    ViewData["Title"] = "Verbs";
+}
+<h1>Verb Catalog</h1>
+<p class="sub">The whole menu — the live verbs and the roadmap. There is no
+shell behind any of this; if a verb isn't listed, it doesn't exist.</p>
+
+<div class="card">
+    <table>
+        <tr><th>Verb</th><th>Tier</th><th>Scope</th><th>What it does</th><th>Status</th></tr>
+        @foreach (var v in Model.Verbs)
+        {
+            <tr>
+                <td class="mono"><strong>@v.Name</strong></td>
+                <td>@v.Tier</td>
+                <td class="mono">@v.Scope</td>
+                <td>@v.Description</td>
+                <td>
+                    @if (v.Planned)
+                    {
+                        <span class="badge badge-warn">planned</span>
+                    }
+                    else
+                    {
+                        <span class="badge badge-ok">live</span>
+                    }
+                </td>
+            </tr>
+        }
+    </table>
+</div>

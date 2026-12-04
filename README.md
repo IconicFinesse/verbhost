@@ -20,10 +20,34 @@ machine — a fixed menu of named verbs over MCP, instead of a shell.
 
 ## Status
 
-Phase 1 (in progress): daemon skeleton — token auth, audit log, read-only
-verbs (`verbhost.info`, `host.status`, `host.disks`, `docker.list`).
-The webUI (connections, privilege matrix, approval queue) is Phase 2;
-gated action verbs are Phase 3.
+Phase 2: the daemon plus its webUI control plane — token auth, audit log,
+read-only verbs (`verbhost.info`, `host.status`, `host.disks`,
+`docker.list`), and the browser UI below. Gated action verbs are Phase 3.
+
+## The webUI
+
+The control plane lives on its own port (default **8731**; the MCP
+endpoint is **8730**, and each port refuses the other's traffic):
+
+- **Dashboard** — identity counts, pending approvals, recent activity,
+  and the global pause switch that refuses every agent call at once.
+- **Agents** — create identities, edit scopes and allowed roots, disable
+  (per-agent kill switch), rotate tokens (shown exactly once), delete.
+- **Privilege Matrix** — the agents × scopes grid; changes apply on the
+  next request, no restart.
+- **Approvals** — the queue gated verbs will ask through (Phase 3).
+  Approvals never expire by default, and agents poll rather than time out.
+- **Audit Log** — every call, allowed or refused, filterable.
+- **Verbs** — the catalog: what's live and what's planned.
+
+First run: with no admin credential configured, the UI offers a one-time
+setup screen to choose the admin password (only its hash is stored).
+Lost it? On the host, `verbhost --reset-admin` clears the credential and
+the setup screen offers itself again — host shell access is the
+authorization for that, by design.
+
+Identity and privilege changes made in the UI are written back to
+`verbhost.json` and take effect immediately.
 
 ## Build & run
 

@@ -1,0 +1,32 @@
+@page
+@model Verbhost.Daemon.Pages.LoginModel
+@{
+    ViewData["Title"] = "Sign in";
+    Layout = null;
+}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Sign in - Verbhost</title>
+<link rel="stylesheet" href="~/css/site.css" />
+</head>
+<body>
+<main style="max-width:520px">
+    <h1>🔌 Verbhost</h1>
+    <p class="sub">The control panel for governed agent access to this host.</p>
+    @if (Model.Error is not null)
+    {
+        <div class="error">@Model.Error</div>
+    }
+    <div class="card">
+        <form method="post">
+            <label for="pw">Admin password</label>
+            <input id="pw" type="password" name="Password" autocomplete="current-password" required />
+            <p style="margin-top:18px"><button class="btn" type="submit">Sign in</button></p>
+        </form>
+    </div>
+</main>
+</body>
+</html>

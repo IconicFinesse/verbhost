@@ -1,0 +1,66 @@
+@page
+@model Verbhost.Daemon.Pages.AuditModel
+@{
+    ViewData["Title"] = "Audit Log";
+}
+<h1>Audit Log</h1>
+<p class="sub">Every verb call — allowed, denied, or failed — newest first.
+The log is append-only; this page only reads it.</p>
+
+<form method="get" class="filters">
+    <div>
+        <label for="agent">Agent</label>
+        <select id="agent" name="Agent">
+            <option value="">All agents</option>
+            @foreach (var id in Model.AgentIds)
+            {
+                <option value="@id" selected="@(Model.Agent == id ? "selected" : null)">@id</option>
+            }
+        </select>
+    </div>
+    <div>
+        <label for="status">Result</label>
+        <select id="status" name="Status">
+            <option value="">All results</option>
+            <option value="ok" selected="@(Model.Status == "ok" ? "selected" : null)">ok</option>
+            <option value="refused" selected="@(Model.Status == "refused" ? "selected" : null)">refused / failed</option>
+        </select>
+    </div>
+    <div style="flex:0">
+        <button class="btn" type="submit">Filter</button>
+    </div>
+</form>
+
+<div class="card">
+    @if (Model.Entries.Count == 0)
+    {
+        <p class="muted">Nothing matches. Either no calls yet, or the filter is too narrow.</p>
+    }
+    else
+    {
+        <table>
+            <tr><th>When (UTC)</th><th>Agent</th><th>Verb</th><th>Tier</th><th>Result</th><th>Detail</th><th>ms</th></tr>
+            @foreach (var e in Model.Entries)
+            {
+                <tr>
+                    <td class="mono">@e.Ts.ToString("yyyy-MM-dd HH:mm:ss")</td>
+                    <td>@e.Agent</td>
+                    <td class="mono">@e.Verb</td>
+                    <td>@e.Tier</td>
+                    <td>
+                        @if (e.Ok)
+                        {
+                            <span class="badge badge-ok">ok</span>
+                        }
+                        else
+                        {
+                            <span class="badge badge-bad">refused / failed</span>
+                        }
+                    </td>
+                    <td class="muted">@e.Detail</td>
+                    <td>@e.Ms</td>
+                </tr>
+            }
+        </table>
+    }
+</div>

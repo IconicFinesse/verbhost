@@ -1,0 +1,70 @@
+@page
+@model Verbhost.Daemon.Pages.IndexModel
+@{
+    ViewData["Title"] = "Dashboard";
+}
+<h1>Dashboard</h1>
+<p class="sub">The state of governed access on this host, at a glance.</p>
+
+<div class="grid">
+    <div class="card">
+        <div class="stat">@Model.AgentCount</div>
+        <div class="stat-label">Agent identities</div>
+        <p class="muted">@Model.EnabledCount enabled</p>
+    </div>
+    <div class="card">
+        <div class="stat">@Model.PendingCount</div>
+        <div class="stat-label">Pending approvals</div>
+        <p class="muted"><a href="/Approvals">Open the queue</a></p>
+    </div>
+    <div class="card">
+        <div class="stat">@(Model.Paused ? "Paused" : "Live")</div>
+        <div class="stat-label">Agent access</div>
+        @if (Model.Paused)
+        {
+            <form method="post" asp-page-handler="Resume">
+                <button class="btn btn-small" type="submit">Resume agent access</button>
+            </form>
+        }
+        else
+        {
+            <form method="post" asp-page-handler="Pause">
+                <button class="btn btn-danger btn-small" type="submit">Pause all agent access</button>
+            </form>
+        }
+    </div>
+</div>
+
+<h2>Recent activity</h2>
+<div class="card">
+    @if (Model.Recent.Count == 0)
+    {
+        <p class="muted">No verb calls yet. The audit log will fill in as agents call.</p>
+    }
+    else
+    {
+        <table>
+            <tr><th>When (UTC)</th><th>Agent</th><th>Verb</th><th>Result</th><th>ms</th></tr>
+            @foreach (var e in Model.Recent)
+            {
+                <tr>
+                    <td class="mono">@e.Ts.ToString("MM-dd HH:mm:ss")</td>
+                    <td>@e.Agent</td>
+                    <td class="mono">@e.Verb</td>
+                    <td>
+                        @if (e.Ok)
+                        {
+                            <span class="badge badge-ok">ok</span>
+                        }
+                        else
+                        {
+                            <span class="badge badge-bad">refused / failed</span>
+                        }
+                    </td>
+                    <td>@e.Ms</td>
+                </tr>
+            }
+        </table>
+        <p class="muted" style="margin-bottom:0"><a href="/Audit">Full audit log</a></p>
+    }
+</div>

@@ -1,0 +1,73 @@
+@page
+@model Verbhost.Daemon.Pages.ApprovalsModel
+@{
+    ViewData["Title"] = "Approvals";
+    var pending = Model.Records.Where(r => r.Status == "pending").ToList();
+    var decided = Model.Records.Where(r => r.Status != "pending").ToList();
+}
+<h1>Approvals</h1>
+<p class="sub">Gated verbs ask here first. A request waits as long as it takes —
+approvals don't expire, and the agent polls instead of timing out.</p>
+
+<h2>Pending (@pending.Count)</h2>
+<div class="card">
+    @if (pending.Count == 0)
+    {
+        <p class="muted">Nothing is waiting. Gated verbs arrive with Phase 3 —
+        the queue is built and ready for them.</p>
+    }
+    else
+    {
+        <table>
+            <tr><th>Asked (UTC)</th><th>Agent</th><th>Verb</th><th>What</th><th></th></tr>
+            @foreach (var r in pending)
+            {
+                <tr>
+                    <td class="mono">@r.CreatedUtc.ToString("yyyy-MM-dd HH:mm:ss")</td>
+                    <td>@r.Agent</td>
+                    <td class="mono">@r.Verb</td>
+                    <td>@r.ArgsSummary</td>
+                    <td style="white-space:nowrap">
+                        <form method="post" asp-page-handler="Approve" class="inline">
+                            <input type="hidden" name="id" value="@r.Id" />
+                            <button class="btn btn-small" type="submit">Approve</button>
+                        </form>
+                        <form method="post" asp-page-handler="Deny" class="inline">
+                            <input type="hidden" name="id" value="@r.Id" />
+                            <button class="btn btn-danger btn-small" type="submit">Deny</button>
+                        </form>
+                    </td>
+                </tr>
+            }
+        </table>
+    }
+</div>
+
+@if (decided.Count > 0)
+{
+    <h2>Decided</h2>
+    <div class="card">
+        <table>
+            <tr><th>Asked (UTC)</th><th>Agent</th><th>Verb</th><th>What</th><th>Outcome</th><th>Decided (UTC)</th></tr>
+            @foreach (var r in decided)
+            {
+                <tr>
+                    <td class="mono">@r.CreatedUtc.ToString("yyyy-MM-dd HH:mm:ss")</td>
+                    <td>@r.Agent</td>
+                    <td class="mono">@r.Verb</td>
+                    <td>@r.ArgsSummary</td>
+                    <td>
+                        @switch (r.Status)
+                        {
+                            case "approved": <span class="badge badge-ok">approved</span> break;
+                            case "denied": <span class="badge badge-bad">denied</span> break;
+                            case "executed": <span class="badge">executed</span> break;
+                            default: <span class="badge">@r.Status</span> break;
+                        }
+                    </td>
+                    <td class="mono">@r.DecidedUtc?.ToString("yyyy-MM-dd HH:mm:ss")</td>
+                </tr>
+            }
+        </table>
+    </div>
+}

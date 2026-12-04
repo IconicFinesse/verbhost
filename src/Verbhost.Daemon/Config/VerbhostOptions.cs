@@ -18,6 +18,21 @@ public sealed class AgentOptions
     /// <summary>Filesystem roots this identity may touch with file verbs.
     /// Enforced by the file verbs themselves; empty means no file access.</summary>
     public string[] AllowedRoots { get; set; } = [];
+
+    /// <summary>Per-agent kill switch: a disabled identity is refused at
+    /// the door, exactly as if its token were unknown.</summary>
+    public bool Disabled { get; set; }
+}
+
+/// <summary>The webUI's side of the house: Brauk's admin credential (a hash,
+/// never the password) and the global pause switch.</summary>
+public sealed class AdminOptions
+{
+    public string? PasswordSha256 { get; set; }
+
+    /// <summary>Global kill switch: while paused, every agent call is
+    /// refused. The webUI itself stays up so the pause can be lifted.</summary>
+    public bool Paused { get; set; }
 }
 
 public sealed class VerbhostOptions
@@ -26,5 +41,18 @@ public sealed class VerbhostOptions
     /// Relative paths resolve against the app's base directory.</summary>
     public string DataDir { get; set; } = "data";
 
+    /// <summary>The MCP endpoint's port. The webUI lives on its own port —
+    /// the split is deliberate, so the two can be firewalled independently.</summary>
+    public int McpPort { get; set; } = 8730;
+    public int UiPort { get; set; } = 8731;
+
     public List<AgentOptions> Agents { get; set; } = [];
+    public AdminOptions Admin { get; set; } = new();
+}
+
+/// <summary>The on-disk shape of verbhost.json: everything under one
+/// "Verbhost" section, same as appsettings.</summary>
+public sealed class VerbhostFile
+{
+    public VerbhostOptions Verbhost { get; set; } = new();
 }
