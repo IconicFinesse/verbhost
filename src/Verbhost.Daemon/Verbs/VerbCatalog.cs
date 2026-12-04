@@ -20,9 +20,9 @@ public static class VerbCatalog
             "Containers: name, image, state, status.", false),
 
         new("docker.pull", "docker.pull", "act",
-            "Pull an image for a named container's service.", true),
+            "Pull an image for a named container's service.", false),
         new("docker.restart", "docker.restart", "act",
-            "Restart one named container.", true),
+            "Restart one named container.", false),
         new("systemd.restart", "systemd.restart", "act",
             "Restart one named, allow-listed systemd unit.", true),
         new("stacks.up", "stacks.up", "act",

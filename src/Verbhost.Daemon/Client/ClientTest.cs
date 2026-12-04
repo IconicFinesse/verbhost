@@ -74,11 +74,15 @@ public static class ClientTest
         }
         await using var session = client;
 
-        await Check("tools/list returns the read verb set", async () =>
+        await Check("tools/list returns the verb set", async () =>
         {
             var tools = await client.ListToolsAsync();
             var names = tools.Select(t => t.Name).OrderBy(n => n).ToArray();
-            var expected = new[] { "docker_list", "host_disks", "host_status", "verbhost_info" };
+            var expected = new[]
+            {
+                "docker_list", "docker_pull", "docker_restart",
+                "host_disks", "host_status", "verbhost_info",
+            };
             return (names.SequenceEqual(expected), string.Join(", ", names));
         });
 
@@ -114,6 +118,46 @@ public static class ClientTest
             return (true, $"available={available}");
         });
 
+        // Action verbs exercise the throwaway fixture container
+        // "verbhost-test" (an alpine sleeper) — never a real service.
+        await Check("docker_restart dry-run validates the fixture", async () =>
+        {
+            var text = await CallText(client, "docker_restart",
+                new Dictionary<string, object?>
+                { ["container"] = "verbhost-test", ["dryRun"] = true });
+            using var doc = JsonDocument.Parse(text);
+            return (doc.RootElement.GetProperty("dryRun").GetBoolean(),
+                $"container={doc.RootElement.GetProperty("container").GetString()}");
+        });
+
+        await Check("docker_restart restarts the fixture", async () =>
+        {
+            var text = await CallText(client, "docker_restart",
+                new Dictionary<string, object?> { ["container"] = "verbhost-test" });
+            using var doc = JsonDocument.Parse(text);
+            return (doc.RootElement.GetProperty("restarted").GetBoolean(),
+                $"state={doc.RootElement.GetProperty("state").GetString()}");
+        });
+
+        await Check("docker_pull dry-run validates the fixture", async () =>
+        {
+            var text = await CallText(client, "docker_pull",
+                new Dictionary<string, object?>
+                { ["container"] = "verbhost-test", ["dryRun"] = true });
+            using var doc = JsonDocument.Parse(text);
+            return (doc.RootElement.GetProperty("dryRun").GetBoolean(),
+                $"image={doc.RootElement.GetProperty("image").GetString()}");
+        });
+
+        await Check("docker_pull pulls the fixture image", async () =>
+        {
+            var text = await CallText(client, "docker_pull",
+                new Dictionary<string, object?> { ["container"] = "verbhost-test" });
+            using var doc = JsonDocument.Parse(text);
+            return (doc.RootElement.GetProperty("pulled").GetBoolean(),
+                $"image={doc.RootElement.GetProperty("image").GetString()}");
+        });
+
         if (limitedToken is not null)
         {
             McpClient? limited = null;
@@ -140,6 +184,16 @@ public static class ClientTest
                     var text = FirstText(result);
                     return (result.IsError == true && text.Contains("lacks scope"), text);
                 });
+
+                await Check("limited identity: docker_restart denied by scope", async () =>
+                {
+                    var result = await limited.CallToolAsync(
+                        "docker_restart",
+                        new Dictionary<string, object?>
+                        { ["container"] = "verbhost-test", ["dryRun"] = true });
+                    var text = FirstText(result);
+                    return (result.IsError == true && text.Contains("lacks scope"), text);
+                });
             }
         }
 
@@ -163,9 +217,13 @@ public static class ClientTest
         return await McpClient.CreateAsync(transport);
     }
 
-    private static async Task<string> CallText(McpClient client, string tool)
+    private static async Task<string> CallText(McpClient client, string tool) =>
+        await CallText(client, tool, new Dictionary<string, object?>());
+
+    private static async Task<string> CallText(
+        McpClient client, string tool, Dictionary<string, object?> args)
     {
-        var result = await client.CallToolAsync(tool, new Dictionary<string, object?>());
+        var result = await client.CallToolAsync(tool, args);
         if (result.IsError == true)
             throw new InvalidOperationException(
                 $"{tool} returned an error: {FirstText(result)}");
