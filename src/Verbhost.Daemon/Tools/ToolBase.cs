@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Text.Json;
 using ModelContextProtocol;
 using Verbhost.Daemon.Audit;
 using Verbhost.Daemon.Auth;
@@ -16,7 +17,15 @@ public abstract class ToolBase(IHttpContextAccessor http, AuditLog audit)
             : throw new McpException("Unauthenticated: no Verbhost identity on this request.");
 
     protected async Task<string> Run(
-        string verb, string tier, string scope, Func<Task<string>> body)
+        string verb, string tier, string scope, Func<Task<string>> body) =>
+        await Run(verb, tier, scope, body, null);
+
+    /// <summary>detailOf extracts the audit detail (the container, the
+    /// path — what the call acted on) from the verb's result. An audit log
+    /// that can't say WHAT was restarted or written is only half a log.</summary>
+    protected async Task<string> Run(
+        string verb, string tier, string scope, Func<Task<string>> body,
+        Func<string, string?>? detailOf)
     {
         var agent = Agent;
         var sw = Stopwatch.StartNew();
@@ -34,7 +43,7 @@ public abstract class ToolBase(IHttpContextAccessor http, AuditLog audit)
             var result = await body();
             audit.Write(new AuditEntry(
                 DateTimeOffset.UtcNow, agent.Id, verb, tier, true,
-                sw.ElapsedMilliseconds, null));
+                sw.ElapsedMilliseconds, detailOf?.Invoke(result)));
             return result;
         }
         catch (McpException)
@@ -47,6 +56,23 @@ public abstract class ToolBase(IHttpContextAccessor http, AuditLog audit)
                 DateTimeOffset.UtcNow, agent.Id, verb, tier, false,
                 sw.ElapsedMilliseconds, $"error: {ex.GetType().Name}: {ex.Message}"));
             throw new McpException($"{verb} failed: {ex.Message}");
+        }
+    }
+
+    /// <summary>Pull one string field out of a verb's JSON result — used
+    /// to build audit details without coupling the spine to each verb.</summary>
+    protected static string? JsonField(string json, string field)
+    {
+        try
+        {
+            using var doc = JsonDocument.Parse(json);
+            return doc.RootElement.TryGetProperty(field, out var v)
+                ? v.GetString()
+                : null;
+        }
+        catch (JsonException)
+        {
+            return null;
         }
     }
 }

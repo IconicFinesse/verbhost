@@ -30,7 +30,7 @@ public static class VerbCatalog
         new("stacks.down", "stacks.down", "act",
             "Bring a named compose stack down.", true),
         new("files.write", "files.write", "act",
-            "Write a file inside the identity's allowed roots.", true),
+            "Write a file inside the identity's allowed roots.", false),
 
         new("media.restart", "media.restart", "gated",
             "Restart a media-critical service (Jellyfin and kin) — approval required.", true),

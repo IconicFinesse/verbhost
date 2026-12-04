@@ -80,7 +80,7 @@ public static class ClientTest
             var names = tools.Select(t => t.Name).OrderBy(n => n).ToArray();
             var expected = new[]
             {
-                "docker_list", "docker_pull", "docker_restart",
+                "docker_list", "docker_pull", "docker_restart", "files_write",
                 "host_disks", "host_status", "verbhost_info",
             };
             return (names.SequenceEqual(expected), string.Join(", ", names));
@@ -158,6 +158,71 @@ public static class ClientTest
                 $"image={doc.RootElement.GetProperty("image").GetString()}");
         });
 
+        // File verbs work inside the test area
+        // (/home/verbhost/data/test-area — nell's one allowed root) and
+        // refuse every way out of the fence: plain outside, "..", symlink.
+        const string testFile = "/home/verbhost/data/test-area/client-test.txt";
+        const string payload = "verbhost client test\n";
+        var payloadHash = Convert.ToHexString(
+            System.Security.Cryptography.SHA256.HashData(
+                System.Text.Encoding.UTF8.GetBytes(payload))).ToLowerInvariant();
+
+        await Check("files_write dry-run inside the root", async () =>
+        {
+            var text = await CallText(client, "files_write",
+                new Dictionary<string, object?>
+                { ["path"] = testFile, ["content"] = payload, ["dryRun"] = true });
+            using var doc = JsonDocument.Parse(text);
+            return (doc.RootElement.GetProperty("dryRun").GetBoolean(),
+                $"bytes={doc.RootElement.GetProperty("bytes").GetInt32()}");
+        });
+
+        await Check("files_write writes and hashes the payload", async () =>
+        {
+            var text = await CallText(client, "files_write",
+                new Dictionary<string, object?>
+                { ["path"] = testFile, ["content"] = payload });
+            using var doc = JsonDocument.Parse(text);
+            var sha = doc.RootElement.GetProperty("sha256").GetString();
+            return (doc.RootElement.GetProperty("written").GetBoolean() &&
+                    sha == payloadHash,
+                $"sha256={(sha == payloadHash ? "match" : "MISMATCH")}");
+        });
+
+        await Check("files_write refuses a path outside the root", async () =>
+        {
+            var result = await client.CallToolAsync("files_write",
+                new Dictionary<string, object?>
+                { ["path"] = "/home/verbhost/app/escape.txt", ["content"] = "x" });
+            var text = FirstText(result);
+            return (result.IsError == true && text.Contains("outside"), text);
+        });
+
+        await Check("files_write refuses a .. escape", async () =>
+        {
+            var result = await client.CallToolAsync("files_write",
+                new Dictionary<string, object?>
+                {
+                    ["path"] = "/home/verbhost/data/test-area/../escape.txt",
+                    ["content"] = "x",
+                });
+            var text = FirstText(result);
+            return (result.IsError == true && text.Contains("outside"), text);
+        });
+
+        await Check("files_write refuses a symlink escape", async () =>
+        {
+            // test-area/link points at /tmp (fixture, set up on the host).
+            var result = await client.CallToolAsync("files_write",
+                new Dictionary<string, object?>
+                {
+                    ["path"] = "/home/verbhost/data/test-area/link/escape.txt",
+                    ["content"] = "x",
+                });
+            var text = FirstText(result);
+            return (result.IsError == true && text.Contains("outside"), text);
+        });
+
         if (limitedToken is not null)
         {
             McpClient? limited = null;
@@ -191,6 +256,20 @@ public static class ClientTest
                         "docker_restart",
                         new Dictionary<string, object?>
                         { ["container"] = "verbhost-test", ["dryRun"] = true });
+                    var text = FirstText(result);
+                    return (result.IsError == true && text.Contains("lacks scope"), text);
+                });
+
+                await Check("limited identity: files_write denied by scope", async () =>
+                {
+                    var result = await limited.CallToolAsync(
+                        "files_write",
+                        new Dictionary<string, object?>
+                        {
+                            ["path"] = "/home/verbhost/data/test-area/x.txt",
+                            ["content"] = "x",
+                            ["dryRun"] = true,
+                        });
                     var text = FirstText(result);
                     return (result.IsError == true && text.Contains("lacks scope"), text);
                 });

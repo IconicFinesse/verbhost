@@ -99,7 +99,8 @@ public sealed partial class DockerTools(IHttpContextAccessor http, AuditLog audi
                 state = state.TryGetProperty("Status", out var s) ? s.GetString() : null,
                 startedAt = state.TryGetProperty("StartedAt", out var at) ? at.GetString() : null,
             }, Indented);
-        });
+        },
+        result => $"container={JsonField(result, "container")}");
 
     [McpServerTool(Name = "docker_pull")]
     [Description("Pull the latest image for one Docker container by name " +
@@ -173,7 +174,8 @@ public sealed partial class DockerTools(IHttpContextAccessor http, AuditLog audi
                 events,
                 lastStatus,
             }, Indented);
-        });
+        },
+        result => $"container={JsonField(result, "container")}");
 
     private async Task<DockerApi.ContainerRef> ResolveTarget(string container)
     {
