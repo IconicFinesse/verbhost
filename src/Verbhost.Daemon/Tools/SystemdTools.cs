@@ -9,9 +9,12 @@ namespace Verbhost.Daemon.Tools;
 
 /// <summary>systemd.restart — the narrowest door in the house. A unit may
 /// be restarted only if it is named in the config allow-list, and the
-/// restart itself runs through a sudoers drop-in that grants the daemon
-/// exactly those restart commands (both must agree). Everything else —
-/// every other unit, every other systemctl verb — does not exist here.</summary>
+/// restart itself is authorized by a polkit rule granting the daemon's
+/// user restart — only restart, only those units (both must agree).
+/// Sudo is not used: the daemon runs with NoNewPrivileges, which forbids
+/// sudo outright, and polkit is the mechanism built for exactly this.
+/// Everything else — every other unit, every other systemctl verb —
+/// does not exist here.</summary>
 [McpServerToolType]
 public sealed class SystemdTools(
     IHttpContextAccessor http, AuditLog audit, ConfigStore store)
@@ -51,7 +54,7 @@ public sealed class SystemdTools(
             }
 
             var result = await Proc.RunAsync(
-                "sudo", ["-n", "/usr/bin/systemctl", "restart", unit],
+                "systemctl", ["restart", unit],
                 null, TimeSpan.FromSeconds(60));
             if (result.ExitCode != 0)
             {

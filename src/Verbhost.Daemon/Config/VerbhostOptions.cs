@@ -56,9 +56,10 @@ public sealed class VerbhostOptions
 }
 
 /// <summary>The systemd allow-list: the ONLY units systemd.restart may
-/// touch. The list is intent; enforcement is doubled by a sudoers drop-in
-/// granting the daemon exactly these restart commands and no others —
-/// both must agree before a restart can happen.</summary>
+/// touch. The list is intent; enforcement is doubled by a polkit rule
+/// (/etc/polkit-1/rules.d/49-verbhost.rules) granting the daemon's user
+/// restart — only restart — on exactly the named units. Both must agree
+/// before a restart can happen.</summary>
 public sealed class SystemdOptions
 {
     public string[] AllowedUnits { get; set; } = [];
