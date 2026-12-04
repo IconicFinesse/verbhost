@@ -92,14 +92,16 @@ builder.Services
         options.ServerInfo = new ModelContextProtocol.Protocol.Implementation
         {
             Name = "Verbhost",
-            Version = "0.3.1",
+            Version = "0.3.2",
         };
     })
     .WithHttpTransport()
     .WithTools<InfoTools>()
     .WithTools<HostTools>()
     .WithTools<DockerTools>()
-    .WithTools<FilesTools>();
+    .WithTools<FilesTools>()
+    .WithTools<StacksTools>()
+    .WithTools<SystemdTools>();
 
 var app = builder.Build();
 

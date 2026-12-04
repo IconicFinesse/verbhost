@@ -81,7 +81,8 @@ public static class ClientTest
             var expected = new[]
             {
                 "docker_list", "docker_pull", "docker_restart", "files_write",
-                "host_disks", "host_status", "verbhost_info",
+                "host_disks", "host_status", "stacks_down", "stacks_up",
+                "systemd_restart", "verbhost_info",
             };
             return (names.SequenceEqual(expected), string.Join(", ", names));
         });
@@ -221,6 +222,72 @@ public static class ClientTest
                 });
             var text = FirstText(result);
             return (result.IsError == true && text.Contains("outside"), text);
+        });
+
+        // Stack verbs cycle the throwaway stack fixture
+        // (/srv/stacks/verbhost-test-stack, one alpine sleeper).
+        await Check("stacks_up dry-run parses the fixture stack", async () =>
+        {
+            var text = await CallText(client, "stacks_up",
+                new Dictionary<string, object?>
+                { ["stack"] = "verbhost-test-stack", ["dryRun"] = true });
+            using var doc = JsonDocument.Parse(text);
+            var services = doc.RootElement.GetProperty("services").GetArrayLength();
+            return (doc.RootElement.GetProperty("dryRun").GetBoolean() && services >= 1,
+                $"services={services}");
+        });
+
+        await Check("stacks_up brings the fixture up", async () =>
+        {
+            var text = await CallText(client, "stacks_up",
+                new Dictionary<string, object?> { ["stack"] = "verbhost-test-stack" });
+            using var doc = JsonDocument.Parse(text);
+            var ok = doc.RootElement.GetProperty("done").GetBoolean();
+            var list = await CallText(client, "docker_list");
+            return (ok && list.Contains("verbhost-stack-test"),
+                "container visible in docker_list");
+        });
+
+        await Check("stacks_down brings the fixture down", async () =>
+        {
+            var text = await CallText(client, "stacks_down",
+                new Dictionary<string, object?> { ["stack"] = "verbhost-test-stack" });
+            using var doc = JsonDocument.Parse(text);
+            var ok = doc.RootElement.GetProperty("done").GetBoolean();
+            var list = await CallText(client, "docker_list");
+            return (ok && !list.Contains("verbhost-stack-test"),
+                "container gone from docker_list");
+        });
+
+        // systemd.restart: the fixture unit is allow-listed; ssh.service
+        // is not, and must be refused before anything is attempted.
+        await Check("systemd_restart dry-run reads the fixture unit", async () =>
+        {
+            var text = await CallText(client, "systemd_restart",
+                new Dictionary<string, object?>
+                { ["unit"] = "verbhost-test.service", ["dryRun"] = true });
+            using var doc = JsonDocument.Parse(text);
+            return (doc.RootElement.GetProperty("loadState").GetString() == "loaded",
+                $"active={doc.RootElement.GetProperty("activeState").GetString()}");
+        });
+
+        await Check("systemd_restart restarts the fixture unit", async () =>
+        {
+            var text = await CallText(client, "systemd_restart",
+                new Dictionary<string, object?> { ["unit"] = "verbhost-test.service" });
+            using var doc = JsonDocument.Parse(text);
+            return (doc.RootElement.GetProperty("restarted").GetBoolean() &&
+                    doc.RootElement.GetProperty("activeState").GetString() == "active",
+                $"since={doc.RootElement.GetProperty("activeSince").GetString()}");
+        });
+
+        await Check("systemd_restart refuses a unit off the allow-list", async () =>
+        {
+            var result = await client.CallToolAsync("systemd_restart",
+                new Dictionary<string, object?>
+                { ["unit"] = "ssh.service", ["dryRun"] = true });
+            var text = FirstText(result);
+            return (result.IsError == true && text.Contains("allow-list"), text);
         });
 
         if (limitedToken is not null)

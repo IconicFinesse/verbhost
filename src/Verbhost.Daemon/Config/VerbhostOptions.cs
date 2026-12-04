@@ -46,8 +46,22 @@ public sealed class VerbhostOptions
     public int McpPort { get; set; } = 8730;
     public int UiPort { get; set; } = 8731;
 
+    /// <summary>Where compose stacks live; stacks.* verbs discover stack
+    /// names from this directory and can address nothing outside it.</summary>
+    public string StacksRoot { get; set; } = "/srv/stacks";
+
     public List<AgentOptions> Agents { get; set; } = [];
     public AdminOptions Admin { get; set; } = new();
+    public SystemdOptions Systemd { get; set; } = new();
+}
+
+/// <summary>The systemd allow-list: the ONLY units systemd.restart may
+/// touch. The list is intent; enforcement is doubled by a sudoers drop-in
+/// granting the daemon exactly these restart commands and no others —
+/// both must agree before a restart can happen.</summary>
+public sealed class SystemdOptions
+{
+    public string[] AllowedUnits { get; set; } = [];
 }
 
 /// <summary>The on-disk shape of verbhost.json: everything under one
