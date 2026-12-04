@@ -1,0 +1,21 @@
+[Unit]
+Description=Verbhost - governed host access for AI agents
+After=network-online.target docker.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=verbhost
+Group=verbhost
+WorkingDirectory=/home/verbhost/app
+ExecStart=/home/verbhost/app/Verbhost.Daemon
+Restart=on-failure
+RestartSec=3
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ReadWritePaths=/home/verbhost/data /run/docker.sock /var/run/docker.sock
+Environment=ASPNETCORE_ENVIRONMENT=Production
+
+[Install]
+WantedBy=multi-user.target
