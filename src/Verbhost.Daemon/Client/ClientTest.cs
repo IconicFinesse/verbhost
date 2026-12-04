@@ -1,0 +1,194 @@
+using System.Net;
+using System.Text.Json;
+using ModelContextProtocol.Client;
+using ModelContextProtocol.Protocol;
+
+namespace Verbhost.Daemon.Client;
+
+/// <summary>
+/// Built-in conformance check:
+///   verbhost --client-test &lt;endpoint&gt; &lt;tokenFile&gt; [limitedTokenFile]
+/// Connects to a running Verbhost exactly the way an agent harness would —
+/// the official SDK client, a bearer token, streamable HTTP — and exercises
+/// the happy paths and the refusal paths. Exit code = failed check count.
+/// This is how Verbhost gets tested without touching a real agent: the test
+/// client stands where an agent will stand, on the finished surface.
+/// </summary>
+public static class ClientTest
+{
+    private static int _failures;
+
+    public static async Task<int> RunAsync(string[] args)
+    {
+        if (args.Length < 2)
+        {
+            Console.WriteLine(
+                "usage: verbhost --client-test <endpoint> <tokenFile> [limitedTokenFile]");
+            return 2;
+        }
+
+        var endpoint = new Uri(args[0]);
+        var token = (await File.ReadAllTextAsync(args[1])).Trim();
+        var limitedToken = args.Length >= 3
+            ? (await File.ReadAllTextAsync(args[2])).Trim()
+            : null;
+
+        Console.WriteLine($"Verbhost client test against {endpoint}");
+
+        await Check("no token is refused (401)", async () =>
+        {
+            try
+            {
+                await using var anon = await Connect(endpoint, null);
+                return (false, "anonymous initialize unexpectedly succeeded");
+            }
+            catch (HttpRequestException ex) when (ex.StatusCode == HttpStatusCode.Unauthorized)
+            {
+                return (true, "401 as expected");
+            }
+        });
+
+        await Check("bad token is refused (401)", async () =>
+        {
+            try
+            {
+                await using var bad = await Connect(endpoint, "not-a-real-token");
+                return (false, "bad-token initialize unexpectedly succeeded");
+            }
+            catch (HttpRequestException ex) when (ex.StatusCode == HttpStatusCode.Unauthorized)
+            {
+                return (true, "401 as expected");
+            }
+        });
+
+        McpClient? client = null;
+        await Check("connect with token", async () =>
+        {
+            client = await Connect(endpoint, token);
+            return (true, "session established");
+        });
+        if (client is null)
+        {
+            Console.WriteLine($"{_failures} CHECK(S) FAILED");
+            return _failures;
+        }
+        await using var session = client;
+
+        await Check("tools/list returns the read verb set", async () =>
+        {
+            var tools = await client.ListToolsAsync();
+            var names = tools.Select(t => t.Name).OrderBy(n => n).ToArray();
+            var expected = new[] { "docker_list", "host_disks", "host_status", "verbhost_info" };
+            return (names.SequenceEqual(expected), string.Join(", ", names));
+        });
+
+        await Check("verbhost_info identifies the caller", async () =>
+        {
+            var text = await CallText(client, "verbhost_info");
+            using var doc = JsonDocument.Parse(text);
+            var agent = doc.RootElement.GetProperty("agent").GetString();
+            return (!string.IsNullOrEmpty(agent), $"agent={agent}");
+        });
+
+        await Check("host_status returns the host", async () =>
+        {
+            var text = await CallText(client, "host_status");
+            using var doc = JsonDocument.Parse(text);
+            var machine = doc.RootElement.GetProperty("machine").GetString();
+            return (!string.IsNullOrEmpty(machine), $"machine={machine}");
+        });
+
+        await Check("host_disks returns drives", async () =>
+        {
+            var text = await CallText(client, "host_disks");
+            using var doc = JsonDocument.Parse(text);
+            var count = doc.RootElement.GetProperty("drives").GetArrayLength();
+            return (count > 0, $"{count} drive(s)");
+        });
+
+        await Check("docker_list answers (available flag present)", async () =>
+        {
+            var text = await CallText(client, "docker_list");
+            using var doc = JsonDocument.Parse(text);
+            var available = doc.RootElement.GetProperty("available").GetBoolean();
+            return (true, $"available={available}");
+        });
+
+        if (limitedToken is not null)
+        {
+            McpClient? limited = null;
+            await Check("limited identity: connect", async () =>
+            {
+                limited = await Connect(endpoint, limitedToken);
+                return (true, "session established");
+            });
+
+            if (limited is not null)
+            {
+                await using var limitedSession = limited;
+
+                await Check("limited identity: verbhost_info allowed", async () =>
+                {
+                    var text = await CallText(limited, "verbhost_info");
+                    return (text.Contains("\"agent\""), "called ok");
+                });
+
+                await Check("limited identity: host_status denied by scope", async () =>
+                {
+                    var result = await limited.CallToolAsync(
+                        "host_status", new Dictionary<string, object?>());
+                    var text = FirstText(result);
+                    return (result.IsError == true && text.Contains("lacks scope"), text);
+                });
+            }
+        }
+
+        Console.WriteLine(_failures == 0
+            ? "ALL CHECKS PASSED"
+            : $"{_failures} CHECK(S) FAILED");
+        return _failures;
+    }
+
+    private static async Task<McpClient> Connect(Uri endpoint, string? token)
+    {
+        var headers = new Dictionary<string, string>();
+        if (token is not null)
+            headers["Authorization"] = $"Bearer {token}";
+
+        var transport = new HttpClientTransport(new HttpClientTransportOptions
+        {
+            Endpoint = endpoint,
+            AdditionalHeaders = headers,
+        });
+        return await McpClient.CreateAsync(transport);
+    }
+
+    private static async Task<string> CallText(McpClient client, string tool)
+    {
+        var result = await client.CallToolAsync(tool, new Dictionary<string, object?>());
+        if (result.IsError == true)
+            throw new InvalidOperationException(
+                $"{tool} returned an error: {FirstText(result)}");
+        return FirstText(result);
+    }
+
+    private static string FirstText(CallToolResult result) =>
+        result.Content.OfType<TextContentBlock>().FirstOrDefault()?.Text ?? "";
+
+    private static async Task Check(
+        string name, Func<Task<(bool ok, string detail)>> body)
+    {
+        try
+        {
+            var (ok, detail) = await body();
+            Console.WriteLine($"[{(ok ? "PASS" : "FAIL")}] {name} - {detail}");
+            if (!ok)
+                _failures++;
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"[FAIL] {name} - {ex.GetType().Name}: {ex.Message}");
+            _failures++;
+        }
+    }
+}
