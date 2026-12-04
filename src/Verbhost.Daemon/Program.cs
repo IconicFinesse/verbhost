@@ -92,7 +92,7 @@ builder.Services
         options.ServerInfo = new ModelContextProtocol.Protocol.Implementation
         {
             Name = "Verbhost",
-            Version = "0.2.0",
+            Version = "0.2.1",
         };
     })
     .WithHttpTransport()
